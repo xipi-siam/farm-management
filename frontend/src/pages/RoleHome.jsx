@@ -1,10 +1,13 @@
+import { Tractor } from "lucide-react";
 import { useEffect, useState } from "react";
 import api, { errorMessage } from "../api";
 import { useAuth } from "../AuthContext";
-import { ROLE_LABEL } from "../roles";
+import { Alert, PageHeader, StatCard, StatGrid } from "../components/UI";
+import { useI18n } from "../i18n";
 
 export default function RoleHome() {
   const { user } = useAuth();
+  const { t, num } = useI18n();
   const [farms, setFarms] = useState(null);
   const [error, setError] = useState("");
 
@@ -16,20 +19,19 @@ export default function RoleHome() {
   }, []);
 
   return (
-    <div>
-      <h2 className="text-2xl font-semibold">Welcome, {user.name}</h2>
-      <p className="mt-1 text-gray-500">{ROLE_LABEL[user.role]} dashboard</p>
+    <div className="space-y-6">
+      <PageHeader
+        title={t("admin.roleHome.title", { name: user.name })}
+        subtitle={t("admin.roleHome.subtitle", { role: t(`roles.${user.role}`) })}
+      />
 
-      <div className="mt-6 max-w-sm rounded-lg border bg-white p-5 shadow-sm">
-        <p className="text-sm text-gray-500">Farms visible to you</p>
-        {error ? (
-          <p className="mt-1 text-red-600">{error}</p>
-        ) : (
-          <p className="mt-1 text-3xl font-bold text-green-700">
-            {farms === null ? "..." : farms.length}
-          </p>
-        )}
-      </div>
+      {error ? (
+        <Alert>{error}</Alert>
+      ) : (
+        <StatGrid className="max-w-sm grid-cols-1">
+          <StatCard icon={Tractor} label={t("admin.roleHome.farms")} value={farms === null ? "…" : num(farms.length)} />
+        </StatGrid>
+      )}
     </div>
   );
 }

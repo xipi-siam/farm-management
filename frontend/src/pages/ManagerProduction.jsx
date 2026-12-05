@@ -1,10 +1,12 @@
+import { Download, MapPin, Plus, Wheat } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import {
-  Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
-} from "recharts";
 import api, { errorMessage } from "../api";
+import BarCard from "../components/BarCard";
 import { useFieldOptions } from "../hooks";
-import { Alert, Button, Card, Input } from "../components/UI";
+import {
+  Alert, Button, Card, Empty, Input, Loading, PageHeader, Select, Table, Td, Th,
+} from "../components/UI";
+import { useI18n } from "../i18n";
 
 function downloadCsv(records, fieldLabel) {
   const rows = [
@@ -22,25 +24,8 @@ function downloadCsv(records, fieldLabel) {
   URL.revokeObjectURL(url);
 }
 
-function SummaryChart({ data, dataKey, title, color }) {
-  return (
-    <Card title={title}>
-      <div className="h-64">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="season" />
-            <YAxis />
-            <Tooltip />
-            <Bar dataKey={dataKey} fill={color} />
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-    </Card>
-  );
-}
-
 export default function ManagerProduction() {
+  const { t, num } = useI18n();
   const { options, error: loadError } = useFieldOptions();
   const [summary, setSummary] = useState(null);
   const [fieldId, setFieldId] = useState("");
@@ -107,7 +92,7 @@ export default function ManagerProduction() {
   }
 
   async function remove(id) {
-    if (!window.confirm("Delete this record?")) return;
+    if (!window.confirm(t("manager.production.confirmDelete"))) return;
     setError("");
     try {
       await api.delete(`/production/${id}`);
@@ -118,94 +103,98 @@ export default function ManagerProduction() {
     }
   }
 
-  if (options === null) return <p className="text-gray-500">Loading...</p>;
+  if (options === null) return <Loading />;
 
   const fieldLabel = options.find((o) => String(o.id) === fieldId)?.label || "field";
   const chartData = (summary || []).map((s) => ({
-    season: s.season,
+    name: s.season,
     yield: s.total_yield,
     cost: s.total_cost,
   }));
 
   return (
     <div className="space-y-6">
-      <h2 className="text-2xl font-semibold">Production Records</h2>
+      <PageHeader title={t("manager.production.title")} subtitle={t("manager.production.subtitle")} />
       <Alert>{loadError}</Alert>
 
       {chartData.length > 0 && (
         <div className="grid gap-6 lg:grid-cols-2">
-          <SummaryChart data={chartData} dataKey="yield" title="Total yield by season (kg)" color="#15803d" />
-          <SummaryChart data={chartData} dataKey="cost" title="Total cost by season" color="#d97706" />
+          <BarCard title={t("manager.production.yieldChart")} data={chartData} dataKey="yield" counts={false} />
+          <BarCard title={t("manager.production.costChart")} data={chartData} dataKey="cost" color="var(--color-warn)" counts={false} />
         </div>
       )}
 
       {options.length === 0 ? (
-        <p className="text-gray-500">There are no fields yet.</p>
+        <Card>
+          <Empty icon={MapPin} title={t("manager.production.noFields")} hint={t("manager.production.noFieldsHint")} />
+        </Card>
       ) : (
         <>
           <Card>
-            <label className="block max-w-md">
-              <span className="mb-1 block text-sm font-medium">Field</span>
-              <select value={fieldId} onChange={chooseField}
-                className="w-full rounded border bg-white px-3 py-2">
+            <div className="max-w-md">
+              <Select label={t("manager.field")} value={fieldId} onChange={chooseField}>
                 {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-              </select>
-            </label>
+              </Select>
+            </div>
           </Card>
 
-          <Card title="Add a record">
-            <form onSubmit={add} className="grid gap-3 sm:grid-cols-4 sm:items-end">
-              <Input label="Season" required minLength={2} placeholder="Kharif 2026" value={form.season}
+          <Card title={t("manager.production.addTitle")}>
+            <form onSubmit={add} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
+              <Input label={t("manager.production.season")} required minLength={2}
+                placeholder={t("manager.production.seasonPlaceholder")} value={form.season}
                 onChange={(e) => setForm({ ...form, season: e.target.value })} />
-              <Input label="Yield (kg)" type="number" step="any" min="0" required value={form.yield_amount}
+              <Input label={t("manager.production.yield")} type="number" step="any" min="0" required value={form.yield_amount}
                 onChange={(e) => setForm({ ...form, yield_amount: e.target.value })} />
-              <Input label="Cost" type="number" step="any" min="0" required value={form.cost}
+              <Input label={t("manager.production.cost")} type="number" step="any" min="0" required value={form.cost}
                 onChange={(e) => setForm({ ...form, cost: e.target.value })} />
-              <Button type="submit" busy={busy}>{busy ? "Adding..." : "Add record"}</Button>
+              <Button type="submit" icon={Plus} busy={busy} className="self-end justify-self-start">
+                {busy ? t("manager.production.adding") : t("manager.production.add")}
+              </Button>
             </form>
           </Card>
 
           <Alert>{error}</Alert>
 
           <Card
-            title="Records for this field"
+            flush
+            title={t("manager.production.listTitle")}
             action={
               records && records.length > 0 && (
-                <Button variant="ghost" onClick={() => downloadCsv(records, fieldLabel)}>
-                  Download CSV
+                <Button variant="ghost" size="sm" className="min-h-9" icon={Download} onClick={() => downloadCsv(records, fieldLabel)}>
+                  {t("actions.exportCsv")}
                 </Button>
               )
             }
           >
             {records === null ? (
-              <p className="text-sm text-gray-500">Loading...</p>
+              <Loading />
             ) : records.length === 0 ? (
-              <p className="text-sm text-gray-500">No records yet.</p>
+              <Empty icon={Wheat} title={t("manager.production.empty")} hint={t("manager.production.emptyHint")} />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b text-gray-500">
-                    <tr>
-                      <th className="py-2 pr-4">Season</th>
-                      <th className="pr-4">Yield (kg)</th>
-                      <th className="pr-4">Cost</th>
-                      <th />
+              <Table>
+                <thead>
+                  <tr>
+                    <Th>{t("manager.production.season")}</Th>
+                    <Th right>{t("manager.production.yield")}</Th>
+                    <Th right>{t("manager.production.cost")}</Th>
+                    <Th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {records.map((r) => (
+                    <tr key={r.id}>
+                      <Td className="whitespace-nowrap font-medium text-ink">{r.season}</Td>
+                      <Td right className="tabular-nums">{num(r.yield_amount)}</Td>
+                      <Td right className="tabular-nums">{num(r.cost)}</Td>
+                      <Td right>
+                        <Button variant="danger" size="sm" className="min-h-9" onClick={() => remove(r.id)}>
+                          {t("actions.delete")}
+                        </Button>
+                      </Td>
                     </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {records.map((r) => (
-                      <tr key={r.id}>
-                        <td className="py-2 pr-4">{r.season}</td>
-                        <td className="pr-4">{r.yield_amount}</td>
-                        <td className="pr-4">{r.cost}</td>
-                        <td className="text-right">
-                          <Button variant="danger" onClick={() => remove(r.id)}>Delete</Button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                  ))}
+                </tbody>
+              </Table>
             )}
           </Card>
         </>

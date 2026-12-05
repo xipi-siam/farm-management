@@ -2,10 +2,14 @@ import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import api, { errorMessage } from "../api";
 import { useAuth } from "../AuthContext";
+import AuthShell from "../components/AuthShell";
+import { Alert, Button, Input } from "../components/UI";
+import { useI18n } from "../i18n";
 import { ROLE_HOME } from "../roles";
 
 export default function Register() {
   const { user, login } = useAuth();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [form, setForm] = useState({ name: "", email: "", password: "" });
   const [error, setError] = useState("");
@@ -31,66 +35,28 @@ export default function Register() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-green-50 p-4">
-      <form
-        onSubmit={handleSubmit}
-        className="w-full max-w-sm space-y-4 rounded-xl bg-white p-8 shadow"
-      >
-        <h1 className="text-center text-2xl font-bold text-green-700">Create account</h1>
-        <p className="text-center text-sm text-gray-500">New accounts are farmers</p>
-
-        {error && (
-          <p className="rounded bg-red-50 p-2 text-sm text-red-600">{error}</p>
-        )}
-
-        <div>
-          <label className="mb-1 block text-sm font-medium">Full name</label>
-          <input
-            required
-            minLength={2}
-            value={form.name}
-            onChange={update("name")}
-            className="w-full rounded border px-3 py-2 focus:border-green-600 focus:outline-none"
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-sm font-medium">Email</label>
-          <input
-            type="email"
-            required
-            value={form.email}
-            onChange={update("email")}
-            className="w-full rounded border px-3 py-2 focus:border-green-600 focus:outline-none"
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-sm font-medium">Password (6 or more characters)</label>
-          <input
-            type="password"
-            required
-            minLength={6}
-            maxLength={72}
-            value={form.password}
-            onChange={update("password")}
-            className="w-full rounded border px-3 py-2 focus:border-green-600 focus:outline-none"
-          />
-        </div>
-
-        <button
-          type="submit"
-          disabled={busy}
-          className="w-full rounded bg-green-700 py-2 font-medium text-white hover:bg-green-800 disabled:opacity-60"
-        >
-          {busy ? "Creating..." : "Register"}
-        </button>
-
-        <p className="text-center text-sm text-gray-500">
-          Already registered?{" "}
-          <Link to="/login" className="text-green-700 hover:underline">
-            Login
-          </Link>
-        </p>
+    <AuthShell
+      title={t("auth.registerTitle")}
+      lead={t("auth.registerLead")}
+      footer={
+        <>
+          {t("auth.haveAccount")}{" "}
+          <Link to="/login" className="font-medium text-accent hover:underline">{t("auth.login")}</Link>
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <Alert>{error}</Alert>
+        <Input label={t("auth.name")} autoComplete="name" required minLength={2}
+          value={form.name} onChange={update("name")} />
+        <Input label={t("auth.email")} type="email" autoComplete="email" required
+          value={form.email} onChange={update("email")} />
+        <Input label={t("auth.password")} hint={t("auth.passwordHint")} type="password" autoComplete="new-password"
+          required minLength={6} maxLength={72} value={form.password} onChange={update("password")} />
+        <Button type="submit" busy={busy} className="w-full">
+          {busy ? t("auth.registering") : t("auth.register")}
+        </Button>
       </form>
-    </div>
+    </AuthShell>
   );
 }

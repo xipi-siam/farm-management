@@ -1,12 +1,17 @@
+import { ListChecks, UserPlus, Users } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import api, { errorMessage } from "../api";
 import { labelMap, useFieldOptions } from "../hooks";
-import { Alert, Button, Card, Input } from "../components/UI";
+import {
+  Alert, Button, Card, Empty, Input, Loading, PageHeader, Select, StatusBadge, Table, Tabs, Td, Th,
+} from "../components/UI";
+import { useI18n } from "../i18n";
 import { formatDate, todayISO } from "../utils";
 
 const TABS = ["all", "pending", "in_progress", "done"];
 
 export default function ManagerTasks() {
+  const { t, num } = useI18n();
   const { options: fieldOptions } = useFieldOptions();
   const [workers, setWorkers] = useState([]);
   const [tasks, setTasks] = useState(null);
@@ -48,7 +53,7 @@ export default function ManagerTasks() {
         due_date: form.due_date,
       });
       setForm({ ...form, description: "", due_date: "" });
-      setSuccess("Task assigned. The worker was notified.");
+      setSuccess(t("manager.tasks.assigned"));
       load();
     } catch (err) {
       setError(errorMessage(err));
@@ -68,7 +73,7 @@ export default function ManagerTasks() {
   }
 
   async function remove(id) {
-    if (!window.confirm("Delete this task?")) return;
+    if (!window.confirm(t("manager.tasks.confirmDelete"))) return;
     setError("");
     try {
       await api.delete(`/tasks/${id}`);
@@ -78,112 +83,115 @@ export default function ManagerTasks() {
     }
   }
 
-  const shown = tasks ? tasks.filter((t) => tab === "all" || t.status === tab) : null;
+  const shown = tasks ? tasks.filter((task) => tab === "all" || task.status === tab) : null;
+  const tabs = TABS.map((value) => ({
+    value,
+    label: value === "all" ? t("manager.tasks.all") : t(`status.${value}`),
+    count: tasks ? num(value === "all" ? tasks.length : tasks.filter((task) => task.status === value).length) : undefined,
+  }));
 
   return (
     <div className="space-y-6">
-      <h2 className="text-2xl font-semibold">Tasks</h2>
+      <PageHeader title={t("manager.tasks.title")} subtitle={t("manager.tasks.subtitle")} />
 
-      <Card title="Assign a task">
+      <Card title={t("manager.tasks.assignTitle")}>
         {workers.length === 0 ? (
-          <p className="text-sm text-gray-500">
-            There are no field workers yet. An administrator needs to give the worker role to a user.
-          </p>
+          <Empty icon={Users} title={t("manager.tasks.noWorkers")} hint={t("manager.tasks.noWorkersHint")} />
         ) : (
-          <form onSubmit={assign} className="space-y-3">
-            <div className="grid gap-3 sm:grid-cols-3">
-              <label className="block">
-                <span className="mb-1 block text-sm font-medium">Worker</span>
-                <select required value={form.assigned_to} onChange={set("assigned_to")}
-                  className="w-full rounded border bg-white px-3 py-2">
-                  <option value="">Choose a worker</option>
-                  {workers.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-                </select>
-              </label>
-              <label className="block sm:col-span-2">
-                <span className="mb-1 block text-sm font-medium">Field</span>
-                <select required value={form.field_id} onChange={set("field_id")}
-                  className="w-full rounded border bg-white px-3 py-2">
-                  <option value="">Choose a field</option>
-                  {(fieldOptions || []).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-                </select>
-              </label>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-3">
+          <form onSubmit={assign} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Select label={t("manager.tasks.worker")} required value={form.assigned_to} onChange={set("assigned_to")}>
+                <option value="">{t("manager.tasks.chooseWorker")}</option>
+                {workers.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+              </Select>
               <div className="sm:col-span-2">
-                <Input label="What needs to be done?" required minLength={3} maxLength={1000}
+                <Select label={t("manager.field")} required value={form.field_id} onChange={set("field_id")}>
+                  <option value="">{t("manager.chooseField")}</option>
+                  {(fieldOptions || []).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+                </Select>
+              </div>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="sm:col-span-2">
+                <Input label={t("manager.tasks.description")} required minLength={3} maxLength={1000}
                   value={form.description} onChange={set("description")} />
               </div>
-              <Input label="Due date" type="date" required value={form.due_date} onChange={set("due_date")} />
+              <Input label={t("manager.tasks.dueDate")} type="date" required value={form.due_date} onChange={set("due_date")} />
             </div>
             <Alert>{error}</Alert>
             <Alert kind="success">{success}</Alert>
-            <Button type="submit" busy={busy}>{busy ? "Assigning..." : "Assign task"}</Button>
+            <Button type="submit" icon={UserPlus} busy={busy}>
+              {busy ? t("manager.tasks.assigning") : t("manager.tasks.assign")}
+            </Button>
           </form>
         )}
       </Card>
 
-      <div className="flex flex-wrap gap-2">
-        {TABS.map((t) => (
-          <button key={t} onClick={() => setTab(t)}
-            className={`rounded px-4 py-2 text-sm capitalize ${
-              tab === t ? "bg-green-700 text-white" : "border bg-white hover:bg-gray-100"
-            }`}>
-            {t.replace("_", " ")}
-          </button>
-        ))}
-      </div>
+      <div className="space-y-4">
+        <Tabs tabs={tabs} value={tab} onChange={setTab} />
 
-      {workers.length > 0 && <Alert>{error}</Alert>}
+        {workers.length > 0 && <Alert>{error}</Alert>}
 
-      <Card>
-        {shown === null ? (
-          <p className="text-sm text-gray-500">Loading...</p>
-        ) : shown.length === 0 ? (
-          <p className="text-sm text-gray-500">No tasks here.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b text-gray-500">
+        <Card flush>
+          {shown === null ? (
+            <Loading />
+          ) : shown.length === 0 ? (
+            tab === "all" ? (
+              <Empty icon={ListChecks} title={t("manager.tasks.empty")} hint={t("manager.tasks.emptyHint")} />
+            ) : (
+              <Empty icon={ListChecks} title={t("manager.tasks.emptyTab")} hint={t("manager.tasks.emptyTabHint")} />
+            )
+          ) : (
+            <Table>
+              <thead>
                 <tr>
-                  <th className="py-2 pr-4">Task</th>
-                  <th className="pr-4">Worker</th>
-                  <th className="pr-4">Field</th>
-                  <th className="pr-4">Due</th>
-                  <th className="pr-4">Status</th>
-                  <th />
+                  <Th>{t("manager.tasks.task")}</Th>
+                  <Th>{t("manager.tasks.worker")}</Th>
+                  <Th>{t("manager.field")}</Th>
+                  <Th>{t("manager.tasks.due")}</Th>
+                  <Th>{t("manager.tasks.status")}</Th>
+                  <Th />
                 </tr>
               </thead>
-              <tbody className="divide-y">
-                {shown.map((t) => {
-                  const overdue = t.status !== "done" && t.due_date < today;
+              <tbody>
+                {shown.map((task) => {
+                  const overdue = task.status !== "done" && task.due_date < today;
                   return (
-                    <tr key={t.id}>
-                      <td className="py-2 pr-4">{t.description}</td>
-                      <td className="pr-4">{workerNames[t.assigned_to] || `User #${t.assigned_to}`}</td>
-                      <td className="pr-4">{fields[t.field_id] || `Field #${t.field_id}`}</td>
-                      <td className={`pr-4 ${overdue ? "font-medium text-red-600" : ""}`}>
-                        {formatDate(t.due_date)}{overdue && " (overdue)"}
-                      </td>
-                      <td className="pr-4">
-                        <select value={t.status} onChange={(e) => changeStatus(t.id, e.target.value)}
-                          className="rounded border bg-white px-2 py-1">
-                          <option value="pending">Pending</option>
-                          <option value="in_progress">In progress</option>
-                          <option value="done">Done</option>
-                        </select>
-                      </td>
-                      <td className="text-right">
-                        <Button variant="danger" onClick={() => remove(t.id)}>Delete</Button>
-                      </td>
+                    <tr key={task.id}>
+                      <Td className="min-w-48 text-ink">{task.description}</Td>
+                      <Td className="whitespace-nowrap">
+                        {workerNames[task.assigned_to] || t("manager.userFallback", { id: task.assigned_to })}
+                      </Td>
+                      <Td className="min-w-40">{fields[task.field_id] || t("manager.fieldFallback", { id: task.field_id })}</Td>
+                      <Td className="whitespace-nowrap">
+                        <span className="flex items-center gap-2">
+                          <span className={overdue ? "font-medium tabular-nums text-danger" : "tabular-nums"}>
+                            {formatDate(task.due_date)}
+                          </span>
+                          {overdue && <StatusBadge status="overdue" />}
+                        </span>
+                      </Td>
+                      <Td>
+                        <Select aria-label={t("manager.tasks.changeStatus")} value={task.status}
+                          onChange={(e) => changeStatus(task.id, e.target.value)} className="min-w-36 py-1.5">
+                          <option value="pending">{t("status.pending")}</option>
+                          <option value="in_progress">{t("status.in_progress")}</option>
+                          <option value="done">{t("status.done")}</option>
+                        </Select>
+                      </Td>
+                      <Td right>
+                        <Button variant="danger" size="sm" className="min-h-9" onClick={() => remove(task.id)}>
+                          {t("actions.delete")}
+                        </Button>
+                      </Td>
                     </tr>
                   );
                 })}
               </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
+            </Table>
+          )}
+        </Card>
+      </div>
     </div>
   );
 }

@@ -1,3 +1,10 @@
+// The language switch sets this, so dates and numbers follow the chosen language.
+let locale = "en-GB";
+
+export function setLocale(next) {
+  locale = next;
+}
+
 // The backend sends UTC times without a "Z", so we add it before parsing.
 function parseDate(iso) {
   const hasZone = iso.endsWith("Z") || /[+-]\d\d:\d\d$/.test(iso);
@@ -5,7 +12,7 @@ function parseDate(iso) {
 }
 
 export function formatDateTime(iso) {
-  return parseDate(iso).toLocaleString([], {
+  return parseDate(iso).toLocaleString(locale, {
     dateStyle: "medium",
     timeStyle: "short",
   });
@@ -13,12 +20,13 @@ export function formatDateTime(iso) {
 
 export function formatDate(isoDate) {
   // "2026-12-05" (a plain date from the backend)
-  return new Date(isoDate + "T00:00:00").toLocaleDateString([], {
+  return new Date(isoDate + "T00:00:00").toLocaleDateString(locale, {
     dateStyle: "medium",
   });
 }
 
-export const percent = (x) => `${Math.round(x * 100)}%`;
+export const percent = (x) =>
+  new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 }).format(x);
 
 // "Tomato___Late_blight" becomes "Tomato - Late blight"
 export function prettyDisease(raw) {
@@ -29,6 +37,7 @@ export function prettyDisease(raw) {
   const condition = clean(rest.join(" "));
   return `${clean(plant)} - ${condition.toLowerCase() === "healthy" ? "Healthy" : condition}`;
 }
+
 // Today's date as "YYYY-MM-DD" in the user's own time zone
 export function todayISO() {
   const d = new Date();

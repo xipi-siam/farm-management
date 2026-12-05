@@ -1,12 +1,17 @@
+import { Check, CircleCheck, ClipboardCheck, ListTodo, Play, Timer } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import api, { errorMessage } from "../api";
 import { useAuth } from "../AuthContext";
 import NotificationsCard from "../components/NotificationsCard";
-import { Alert, Button, Card, StatCard, StatusBadge } from "../components/UI";
+import {
+  Alert, Button, Card, Empty, List, ListItem, Loading, PageHeader, StatCard, StatGrid, StatusBadge,
+} from "../components/UI";
+import { useI18n } from "../i18n";
 import { formatDate, todayISO } from "../utils";
 
 export default function WorkerDashboard() {
   const { user } = useAuth();
+  const { t, num } = useI18n();
   const [tasks, setTasks] = useState(null);
   const [error, setError] = useState("");
 
@@ -34,74 +39,82 @@ export default function WorkerDashboard() {
   }
 
   if (tasks === null) {
-    return error ? <Alert>{error}</Alert> : <p className="text-gray-500">Loading...</p>;
+    return error ? <Alert>{error}</Alert> : <Loading />;
   }
 
   const today = todayISO();
-  const count = (s) => tasks.filter((t) => t.status === s).length;
-  const open = tasks.filter((t) => t.status !== "done");
-  const done = tasks.filter((t) => t.status === "done");
+  const count = (s) => tasks.filter((task) => task.status === s).length;
+  const open = tasks.filter((task) => task.status !== "done");
+  const done = tasks.filter((task) => task.status === "done");
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-semibold">Hello, {user.name}</h2>
-        <p className="text-gray-500">Your tasks for the farm.</p>
-      </div>
+      <PageHeader title={t("worker.dashboard.title", { name: user.name })} subtitle={t("worker.dashboard.subtitle")} />
 
-      <div className="grid grid-cols-3 gap-4">
-        <StatCard label="To do" value={count("pending")} tone="amber" />
-        <StatCard label="In progress" value={count("in_progress")} tone="blue" />
-        <StatCard label="Done" value={count("done")} />
-      </div>
+      <StatGrid className="grid-cols-3">
+        <StatCard icon={ListTodo} label={t("worker.dashboard.todo")} value={num(count("pending"))} tone="amber" />
+        <StatCard icon={Timer} label={t("worker.dashboard.inProgress")} value={num(count("in_progress"))} tone="blue" />
+        <StatCard icon={CircleCheck} label={t("worker.dashboard.done")} value={num(count("done"))} />
+      </StatGrid>
 
       <Alert>{error}</Alert>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Open tasks">
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <Card flush title={t("worker.dashboard.open")}>
           {open.length === 0 ? (
-            <p className="text-sm text-gray-500">No open tasks. Well done!</p>
+            <Empty icon={ClipboardCheck} title={t("worker.dashboard.noOpen")} hint={t("worker.dashboard.noOpenHint")} />
           ) : (
-            <ul className="divide-y">
-              {open.map((t) => {
-                const overdue = t.due_date < today;
+            <List>
+              {open.map((task) => {
+                const overdue = task.due_date < today;
                 return (
-                  <li key={t.id} className="space-y-2 py-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="font-medium">{t.description}</p>
-                      <StatusBadge status={t.status} />
+                  <ListItem key={task.id} className="space-y-3 py-4">
+                    <div>
+                      <p className="text-base font-medium text-ink">{task.description}</p>
+                      <p className={`mt-1 ${overdue ? "font-medium text-danger" : "text-muted"}`}>
+                        {t("worker.dashboard.meta", { field: task.field_id, date: formatDate(task.due_date) })}
+                      </p>
                     </div>
-                    <p className={`text-xs ${overdue ? "font-medium text-red-600" : "text-gray-500"}`}>
-                      Field #{t.field_id} - due {formatDate(t.due_date)}
-                      {overdue && " (overdue)"}
-                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      <StatusBadge status={task.status} />
+                      {overdue && <StatusBadge status="overdue" />}
+                    </div>
                     <div className="flex gap-2">
-                      {t.status === "pending" && (
-                        <Button variant="ghost" onClick={() => setStatus(t.id, "in_progress")}>
-                          Start
+                      {task.status === "pending" && (
+                        <Button
+                          variant="ghost"
+                          icon={Play}
+                          className="min-h-12 flex-1 text-base"
+                          onClick={() => setStatus(task.id, "in_progress")}
+                        >
+                          {t("worker.dashboard.start")}
                         </Button>
                       )}
-                      <Button onClick={() => setStatus(t.id, "done")}>Mark done</Button>
+                      <Button icon={Check} className="min-h-12 flex-1 text-base" onClick={() => setStatus(task.id, "done")}>
+                        {t("worker.dashboard.markDone")}
+                      </Button>
                     </div>
-                  </li>
+                  </ListItem>
                 );
               })}
-            </ul>
+            </List>
           )}
         </Card>
 
         <div className="space-y-6">
           <NotificationsCard />
           {done.length > 0 && (
-            <Card title="Completed">
-              <ul className="divide-y text-sm text-gray-600">
-                {done.slice(0, 5).map((t) => (
-                  <li key={t.id} className="py-2">
-                    {t.description}
-                    <span className="ml-2 text-xs text-gray-400">due {formatDate(t.due_date)}</span>
-                  </li>
+            <Card flush title={t("worker.dashboard.completed")}>
+              <List>
+                {done.slice(0, 5).map((task) => (
+                  <ListItem key={task.id} className="flex items-start justify-between gap-3">
+                    <span className="min-w-0 text-body">{task.description}</span>
+                    <span className="shrink-0 text-xs text-muted">
+                      {t("worker.dashboard.due", { date: formatDate(task.due_date) })}
+                    </span>
+                  </ListItem>
                 ))}
-              </ul>
+              </List>
             </Card>
           )}
         </div>

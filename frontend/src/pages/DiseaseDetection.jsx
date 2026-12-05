@@ -1,11 +1,17 @@
+import { ImageUp, ScanSearch, Send } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import api, { errorMessage } from "../api";
-import { Alert, Button, Card, ConfidenceBar } from "../components/UI";
+import { useAuth } from "../AuthContext";
+import { Alert, Button, Card, ConfidenceBar, Empty, PageHeader, Select } from "../components/UI";
+import { useI18n } from "../i18n";
+import { percent } from "../utils";
 
 const ALLOWED = ["image/jpeg", "image/png", "image/webp"];
 const MAX_BYTES = 5 * 1024 * 1024;
 
 export default function DiseaseDetection() {
+  const { user } = useAuth();
+  const { t } = useI18n();
   const inputRef = useRef(null);
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState("");
@@ -17,7 +23,11 @@ export default function DiseaseDetection() {
   const [fieldOptions, setFieldOptions] = useState([]);
   const [fieldId, setFieldId] = useState("");
   const [saving, setSaving] = useState(false);
+  // Id of the saved report, kept as an id so the message follows the language
   const [saved, setSaved] = useState("");
+
+  // Workers reach this page from "Report a problem"
+  const isWorker = user?.role === "worker";
 
   // Load all of the user's fields so the result can be saved as a report
   useEffect(() => {
@@ -55,11 +65,11 @@ export default function DiseaseDetection() {
     setSaved("");
     if (!f) return;
     if (!ALLOWED.includes(f.type)) {
-      setError("Please choose a JPG, PNG or WEBP image.");
+      setError(t("disease.wrongType"));
       return;
     }
     if (f.size > MAX_BYTES) {
-      setError("The image is larger than 5 MB.");
+      setError(t("disease.tooLarge"));
       return;
     }
     setFile(f);
@@ -96,7 +106,7 @@ export default function DiseaseDetection() {
       form.append("field_id", fieldId);
       form.append("image", file);
       const { data } = await api.post("/disease-reports", form);
-      setSaved(`Report #${data.id} was saved and sent to the agricultural officers.`);
+      setSaved(data.id);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -106,31 +116,47 @@ export default function DiseaseDetection() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-semibold">Disease Detection</h2>
-        <p className="text-gray-500">Upload a clear photo of one leaf to check for disease.</p>
-      </div>
+      <PageHeader
+        title={t(isWorker ? "disease.titleWorker" : "disease.title")}
+        subtitle={t(isWorker ? "disease.subtitleWorker" : "disease.subtitle")}
+      />
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="1. Choose a photo">
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <Card title={t("disease.stepPhoto")}>
           <div
+            role="button"
+            tabIndex={0}
             onClick={() => inputRef.current.click()}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                inputRef.current.click();
+              }
+            }}
             onDragOver={(e) => {
               e.preventDefault();
               setDragging(true);
             }}
             onDragLeave={() => setDragging(false)}
             onDrop={onDrop}
-            className={`flex min-h-56 cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed p-4 text-center ${
-              dragging ? "border-green-600 bg-green-50" : "border-gray-300 hover:bg-gray-50"
+            className={`flex min-h-72 cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed p-4 text-center transition-colors focus:outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/20 ${
+              dragging ? "border-accent bg-accent-soft" : "border-line-strong bg-canvas hover:border-accent hover:bg-accent-soft/50"
             }`}
           >
             {preview ? (
-              <img src={preview} alt="Selected leaf" className="max-h-64 rounded" />
+              <>
+                <img src={preview} alt={t("disease.previewAlt")} className="max-h-72 max-w-full rounded-md border border-line object-contain" />
+                <p className="mt-3 max-w-full truncate text-sm font-medium text-ink">{file.name}</p>
+                <p className="text-sm text-muted">{dragging ? t("disease.dropActive") : t("disease.changePhoto")}</p>
+              </>
             ) : (
               <>
-                <p className="font-medium">Drag and drop an image here</p>
-                <p className="text-sm text-gray-500">or click to browse (JPG, PNG, WEBP, up to 5 MB)</p>
+                <span className="mb-3 grid size-12 place-items-center rounded-full bg-accent-soft text-accent">
+                  <ImageUp size={24} aria-hidden="true" />
+                </span>
+                <p className="text-base font-medium text-ink">{dragging ? t("disease.dropActive") : t("disease.dropTitle")}</p>
+                <p className="mt-0.5 text-sm text-body">{t("disease.dropHint")}</p>
+                <p className="mt-2 text-xs text-muted">{t("disease.dropFormats")}</p>
               </>
             )}
           </div>
@@ -144,75 +170,81 @@ export default function DiseaseDetection() {
 
           <div className="mt-4 space-y-3">
             <Alert>{error}</Alert>
-            <Button onClick={analyse} busy={busy} disabled={!file}>
-              {busy ? "Analysing..." : "Analyse photo"}
+            <Button icon={ScanSearch} onClick={analyse} busy={busy} disabled={!file} className="w-full sm:w-auto">
+              {busy ? t("disease.analysing") : t("disease.analyse")}
             </Button>
           </div>
         </Card>
 
-        <Card title="2. Result">
+        <Card title={t("disease.stepResult")}>
           {!result ? (
-            <p className="text-sm text-gray-500">
-              {busy ? "Analysing, this takes a second or two..." : "The result will appear here."}
-            </p>
+            busy ? (
+              <p role="status" className="py-8 text-center text-sm text-muted">{t("disease.resultBusy")}</p>
+            ) : (
+              <Empty icon={ScanSearch} title={t("disease.resultWaiting")} hint={t("disease.resultWaitingHint")} />
+            )
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-5" aria-live="polite">
               <div>
-                <p className="text-sm text-gray-500">{result.plant}</p>
-                <p className={`text-2xl font-bold ${result.is_healthy ? "text-green-700" : "text-red-600"}`}>
+                <p className="text-sm text-muted">{result.plant}</p>
+                <p className={`text-3xl font-semibold tracking-tight ${result.is_healthy ? "text-accent-strong" : "text-danger"}`}>
                   {result.condition}
                 </p>
+                <span
+                  className={`mt-2 inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
+                    result.is_healthy ? "bg-accent-soft text-accent-strong" : "bg-danger-soft text-danger"
+                  }`}
+                >
+                  {t(result.is_healthy ? "disease.healthy" : "disease.diseased")}
+                </span>
               </div>
 
               <ConfidenceBar value={result.confidence} />
 
-              {result.low_confidence && (
-                <Alert kind="warning">
-                  The model is not sure about this photo. Try a closer, well-lit photo of a
-                  single leaf, or save it as a report so an officer can check it.
-                </Alert>
-              )}
+              {result.low_confidence && <Alert kind="warning">{t("disease.lowConfidence")}</Alert>}
 
-              <div className="rounded bg-green-50 p-3 text-sm">
-                <p className="mb-1 font-medium">Advice</p>
-                <p className="text-gray-700">{result.advice}</p>
+              <div className="border-l-2 border-accent pl-3 text-sm">
+                <p className="font-medium text-ink">{t("disease.advice")}</p>
+                <p className="mt-0.5 text-body">{result.advice}</p>
               </div>
 
               {result.alternatives.length > 0 && (
                 <div>
-                  <p className="mb-1 text-sm font-medium">Other possibilities</p>
-                  <ul className="text-sm text-gray-600">
+                  <p className="text-sm font-medium text-ink">{t("disease.alternatives")}</p>
+                  <ul className="mt-1 divide-y divide-line text-sm">
                     {result.alternatives.map((a, i) => (
-                      <li key={i} className="flex justify-between border-b py-1">
-                        <span>{a.plant} - {a.condition}</span>
-                        <span>{Math.round(a.confidence * 100)}%</span>
+                      <li key={i} className="flex justify-between gap-3 py-1.5">
+                        <span className="text-body">{a.plant} - {a.condition}</span>
+                        <span className="shrink-0 tabular-nums text-muted">{percent(a.confidence)}</span>
                       </li>
                     ))}
                   </ul>
                 </div>
               )}
 
-              <div className="border-t pt-4">
-                <p className="mb-2 text-sm font-medium">3. Send to an agricultural officer (optional)</p>
+              <div className="border-t border-line pt-4">
+                <h3 className="font-semibold text-ink">
+                  {t("disease.stepSend")}{" "}
+                  <span className="text-sm font-normal text-muted">({t("state.optional")})</span>
+                </h3>
                 {fieldOptions.length === 0 ? (
-                  <p className="text-sm text-gray-500">Add a farm and a field first to save reports.</p>
+                  <p className="mt-1 text-sm text-muted">{t(isWorker ? "disease.noFieldsWorker" : "disease.noFields")}</p>
                 ) : (
-                  <div className="flex flex-wrap gap-2">
-                    <select
-                      value={fieldId}
-                      onChange={(e) => setFieldId(e.target.value)}
-                      className="rounded border bg-white px-3 py-2 text-sm"
-                    >
-                      {fieldOptions.map((o) => (
-                        <option key={o.id} value={o.id}>{o.label}</option>
-                      ))}
-                    </select>
-                    <Button variant="ghost" onClick={saveReport} busy={saving} disabled={Boolean(saved)}>
-                      {saving ? "Saving..." : "Save report"}
-                    </Button>
-                  </div>
+                  <>
+                    <p className="mt-0.5 text-sm text-muted">{t("disease.sendLead")}</p>
+                    <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+                      <Select label={t("disease.field")} value={fieldId} onChange={(e) => setFieldId(e.target.value)}>
+                        {fieldOptions.map((o) => (
+                          <option key={o.id} value={o.id}>{o.label}</option>
+                        ))}
+                      </Select>
+                      <Button variant="ghost" icon={Send} onClick={saveReport} busy={saving} disabled={Boolean(saved)}>
+                        {saving ? t("disease.saving") : t("disease.save")}
+                      </Button>
+                    </div>
+                  </>
                 )}
-                {saved && <div className="mt-2"><Alert kind="success">{saved}</Alert></div>}
+                {saved && <div className="mt-3"><Alert kind="success">{t("disease.saved", { id: saved })}</Alert></div>}
               </div>
             </div>
           )}

@@ -1,8 +1,13 @@
+import { Plus, Wheat } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import api, { errorMessage } from "../api";
-import { Alert, Button, Card, Input } from "../components/UI";
+import {
+  Alert, Button, Card, Empty, Input, Loading, PageHeader, Table, Td, Th,
+} from "../components/UI";
+import { useI18n } from "../i18n";
 
 function CropRow({ crop, onChanged, onError }) {
+  const { t } = useI18n();
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ name: crop.name, category: crop.category, season: crop.season });
 
@@ -18,7 +23,7 @@ function CropRow({ crop, onChanged, onError }) {
   }
 
   async function remove() {
-    if (!window.confirm(`Delete ${crop.name}?`)) return;
+    if (!window.confirm(t("admin.crops.confirmDelete", { name: crop.name }))) return;
     onError("");
     try {
       await api.delete(`/crops/${crop.id}`);
@@ -28,29 +33,33 @@ function CropRow({ crop, onChanged, onError }) {
     }
   }
 
-  const cell = "rounded border px-2 py-1 w-full";
+  const cell = "min-h-9 min-w-32 py-1 text-sm";
 
   return (
     <tr>
       {editing ? (
         <>
-          <td className="py-2 pr-2"><input className={cell} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></td>
-          <td className="pr-2"><input className={cell} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} /></td>
-          <td className="pr-2"><input className={cell} value={form.season} onChange={(e) => setForm({ ...form, season: e.target.value })} /></td>
-          <td className="whitespace-nowrap text-right">
-            <Button onClick={save}>Save</Button>{" "}
-            <Button variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>
-          </td>
+          <Td><Input aria-label={t("admin.crops.name")} className={cell} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Td>
+          <Td><Input aria-label={t("admin.crops.category")} className={cell} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} /></Td>
+          <Td><Input aria-label={t("admin.crops.season")} className={cell} value={form.season} onChange={(e) => setForm({ ...form, season: e.target.value })} /></Td>
+          <Td right className="whitespace-nowrap">
+            <span className="inline-flex gap-1">
+              <Button size="sm" className="min-h-9" onClick={save}>{t("admin.crops.save")}</Button>
+              <Button size="sm" className="min-h-9" variant="ghost" onClick={() => setEditing(false)}>{t("actions.cancel")}</Button>
+            </span>
+          </Td>
         </>
       ) : (
         <>
-          <td className="py-2 pr-4 font-medium">{crop.name}</td>
-          <td className="pr-4">{crop.category}</td>
-          <td className="pr-4">{crop.season}</td>
-          <td className="whitespace-nowrap text-right">
-            <Button variant="ghost" onClick={() => setEditing(true)}>Edit</Button>{" "}
-            <Button variant="danger" onClick={remove}>Delete</Button>
-          </td>
+          <Td className="font-medium text-ink">{crop.name}</Td>
+          <Td>{crop.category}</Td>
+          <Td>{crop.season}</Td>
+          <Td right className="whitespace-nowrap">
+            <span className="inline-flex gap-1">
+              <Button size="sm" className="min-h-9" variant="quiet" onClick={() => setEditing(true)}>{t("actions.edit")}</Button>
+              <Button size="sm" className="min-h-9" variant="danger" onClick={remove}>{t("actions.delete")}</Button>
+            </span>
+          </Td>
         </>
       )}
     </tr>
@@ -58,6 +67,7 @@ function CropRow({ crop, onChanged, onError }) {
 }
 
 export default function AdminCrops() {
+  const { t } = useI18n();
   const [crops, setCrops] = useState(null);
   const [form, setForm] = useState({ name: "", category: "", season: "" });
   const [error, setError] = useState("");
@@ -93,45 +103,53 @@ export default function AdminCrops() {
 
   return (
     <div className="space-y-6">
-      <h2 className="text-2xl font-semibold">Crops</h2>
+      <PageHeader title={t("admin.crops.title")} subtitle={t("admin.crops.subtitle")} />
 
-      <Card title="Add a crop">
-        <form onSubmit={add} className="grid gap-3 sm:grid-cols-4 sm:items-end">
-          <Input label="Name" required minLength={2} value={form.name}
+      <Card title={t("admin.crops.addTitle")}>
+        <form onSubmit={add} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end">
+          <Input label={t("admin.crops.name")} required minLength={2} value={form.name}
             onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          <Input label="Category" required minLength={2} placeholder="cereal, vegetable..." value={form.category}
+          <Input label={t("admin.crops.category")} required minLength={2}
+            placeholder={t("admin.crops.categoryPlaceholder")} value={form.category}
             onChange={(e) => setForm({ ...form, category: e.target.value })} />
-          <Input label="Season" required minLength={2} placeholder="Kharif, Rabi..." value={form.season}
+          <Input label={t("admin.crops.season")} required minLength={2}
+            placeholder={t("admin.crops.seasonPlaceholder")} value={form.season}
             onChange={(e) => setForm({ ...form, season: e.target.value })} />
-          <Button type="submit" busy={busy}>{busy ? "Adding..." : "Add crop"}</Button>
+          <Button type="submit" icon={Plus} busy={busy} className="justify-self-start">
+            {busy ? t("admin.crops.adding") : t("admin.crops.add")}
+          </Button>
         </form>
       </Card>
 
       <Alert>{error}</Alert>
 
-      <Card>
+      <Card
+        flush
+        title={t("admin.crops.listTitle")}
+        action={crops !== null && crops.length > 0 && (
+          <span className="text-sm tabular-nums text-muted">{t("admin.crops.count", { count: crops.length })}</span>
+        )}
+      >
         {crops === null ? (
-          <p className="text-sm text-gray-500">Loading...</p>
+          <Loading />
         ) : crops.length === 0 ? (
-          <p className="text-sm text-gray-500">No crops yet.</p>
+          <Empty icon={Wheat} title={t("admin.crops.empty")} hint={t("admin.crops.emptyHint")} />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b text-gray-500">
-                <tr>
-                  <th className="py-2 pr-4">Name</th>
-                  <th className="pr-4">Category</th>
-                  <th className="pr-4">Season</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {crops.map((c) => (
-                  <CropRow key={c.id} crop={c} onChanged={load} onError={setError} />
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Table>
+            <thead>
+              <tr>
+                <Th>{t("admin.crops.name")}</Th>
+                <Th>{t("admin.crops.category")}</Th>
+                <Th>{t("admin.crops.season")}</Th>
+                <Th right><span className="sr-only">{t("admin.crops.colActions")}</span></Th>
+              </tr>
+            </thead>
+            <tbody>
+              {crops.map((c) => (
+                <CropRow key={c.id} crop={c} onChanged={load} onError={setError} />
+              ))}
+            </tbody>
+          </Table>
         )}
       </Card>
     </div>

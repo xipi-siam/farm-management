@@ -1,14 +1,21 @@
+import { CalendarClock, CircleCheck, ClipboardList, Droplets, FlaskConical, TriangleAlert, Wrench } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import api, { errorMessage } from "../api";
 import { useAuth } from "../AuthContext";
 import { labelMap, useFieldOptions } from "../hooks";
 import NotificationsCard from "../components/NotificationsCard";
-import { Alert, Card, StatCard } from "../components/UI";
+import {
+  Alert, Card, Empty, List, ListItem, Loading, PageHeader, StatCard, StatGrid, StatusBadge,
+} from "../components/UI";
+import { useI18n } from "../i18n";
 import { formatDate, todayISO } from "../utils";
+
+const LINK = "text-sm font-medium text-accent hover:underline";
 
 export default function ManagerDashboard() {
   const { user } = useAuth();
+  const { t, num } = useI18n();
   const { options } = useFieldOptions();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -22,67 +29,76 @@ export default function ManagerDashboard() {
   }, []);
 
   if (error) return <Alert>{error}</Alert>;
-  if (!data) return <p className="text-gray-500">Loading...</p>;
+  if (!data) return <Loading />;
 
   const labels = labelMap(options);
+  const fieldName = (id) => labels[id] || t("manager.fieldFallback", { id });
   const today = todayISO();
-  const open = data.tasks.filter((t) => t.status !== "done");
-  const overdue = open.filter((t) => t.due_date < today);
+  const open = data.tasks.filter((task) => task.status !== "done");
+  const overdue = open.filter((task) => task.due_date < today);
   const doneCount = data.tasks.length - open.length;
   const maintenance = data.equipment.filter((e) => e.status === "maintenance").length;
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-semibold">Welcome, {user.name}</h2>
-        <p className="text-gray-500">Farm operations at a glance.</p>
-      </div>
+      <PageHeader title={t("manager.dashboard.title", { name: user.name })} subtitle={t("manager.dashboard.subtitle")} />
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Open tasks" value={open.length} tone="blue" />
-        <StatCard label="Overdue tasks" value={overdue.length} tone="red" />
-        <StatCard label="Completed tasks" value={doneCount} />
-        <StatCard label="Equipment in maintenance" value={maintenance} tone="amber" />
-      </div>
+      <StatGrid>
+        <StatCard icon={ClipboardList} label={t("manager.dashboard.open")} value={num(open.length)} tone="blue" />
+        <StatCard icon={TriangleAlert} label={t("manager.dashboard.overdue")} value={num(overdue.length)} tone="red" />
+        <StatCard icon={CircleCheck} label={t("manager.dashboard.completed")} value={num(doneCount)} />
+        <StatCard icon={Wrench} label={t("manager.dashboard.maintenance")} value={num(maintenance)} tone="amber" />
+      </StatGrid>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid items-start gap-6 lg:grid-cols-2">
         <Card
-          title="Overdue tasks"
-          action={<Link to="/manager/tasks" className="text-sm text-green-700 hover:underline">All tasks</Link>}
+          flush
+          title={t("manager.dashboard.overdue")}
+          action={<Link to="/manager/tasks" className={LINK}>{t("manager.dashboard.allTasks")}</Link>}
         >
           {overdue.length === 0 ? (
-            <p className="text-sm text-gray-500">Nothing is overdue.</p>
+            <Empty icon={CircleCheck} title={t("manager.dashboard.nothingOverdue")} hint={t("manager.dashboard.nothingOverdueHint")} />
           ) : (
-            <ul className="divide-y text-sm">
-              {overdue.slice(0, 6).map((t) => (
-                <li key={t.id} className="py-2">
-                  <p className="font-medium">{t.description}</p>
-                  <p className="text-xs text-red-600">
-                    {labels[t.field_id] || `Field #${t.field_id}`} - due {formatDate(t.due_date)}
+            <List>
+              {overdue.slice(0, 6).map((task) => (
+                <ListItem key={task.id}>
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="min-w-0 font-medium text-ink">{task.description}</p>
+                    <StatusBadge status="overdue" />
+                  </div>
+                  <p className="mt-0.5 text-xs text-muted">
+                    {fieldName(task.field_id)} · {t("manager.dashboard.due", { date: formatDate(task.due_date) })}
                   </p>
-                </li>
+                </ListItem>
               ))}
-            </ul>
+            </List>
           )}
         </Card>
 
         <Card
-          title="Upcoming schedules"
-          action={<Link to="/manager/schedules" className="text-sm text-green-700 hover:underline">Manage</Link>}
+          flush
+          title={t("manager.dashboard.upcoming")}
+          action={<Link to="/manager/schedules" className={LINK}>{t("manager.dashboard.manageSchedules")}</Link>}
         >
           {data.schedules.length === 0 ? (
-            <p className="text-sm text-gray-500">Nothing scheduled.</p>
+            <Empty icon={CalendarClock} title={t("manager.dashboard.nothingScheduled")} hint={t("manager.dashboard.nothingScheduledHint")} />
           ) : (
-            <ul className="divide-y text-sm">
-              {data.schedules.slice(0, 6).map((s) => (
-                <li key={s.id} className="flex justify-between py-2">
-                  <span className="capitalize">
-                    {s.type} - {labels[s.field_id] || `field #${s.field_id}`}
-                  </span>
-                  <span className="text-gray-500">{formatDate(s.date)}</span>
-                </li>
-              ))}
-            </ul>
+            <List>
+              {data.schedules.slice(0, 6).map((s) => {
+                const Icon = s.type === "irrigation" ? Droplets : FlaskConical;
+                return (
+                  <ListItem key={s.id} className="flex items-center justify-between gap-3">
+                    <span className="flex min-w-0 items-center gap-2.5 text-ink">
+                      <Icon size={16} className="shrink-0 text-muted" aria-hidden="true" />
+                      <span className="truncate">
+                        {t(`manager.scheduleType.${s.type}`)} · {fieldName(s.field_id)}
+                      </span>
+                    </span>
+                    <span className="shrink-0 tabular-nums text-muted">{formatDate(s.date)}</span>
+                  </ListItem>
+                );
+              })}
+            </List>
           )}
         </Card>
 

@@ -1,10 +1,15 @@
+import { CalendarClock, CalendarPlus, Droplets, FlaskConical, MapPin } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import api, { errorMessage } from "../api";
 import { useFieldOptions } from "../hooks";
-import { Alert, Button, Card, Input, StatusBadge } from "../components/UI";
+import {
+  Alert, Button, Card, Empty, Input, List, ListItem, Loading, PageHeader, Select, StatusBadge,
+} from "../components/UI";
+import { useI18n } from "../i18n";
 import { formatDate } from "../utils";
 
 export default function ManagerSchedules() {
+  const { t } = useI18n();
   const { options, error: loadError } = useFieldOptions();
   const [fieldId, setFieldId] = useState("");
   const [schedules, setSchedules] = useState(null);
@@ -63,7 +68,7 @@ export default function ManagerSchedules() {
   }
 
   async function remove(id) {
-    if (!window.confirm("Delete this schedule?")) return;
+    if (!window.confirm(t("manager.schedules.confirmDelete"))) return;
     setError("");
     try {
       await api.delete(`/schedules/${id}`);
@@ -73,71 +78,82 @@ export default function ManagerSchedules() {
     }
   }
 
-  if (options === null) return <p className="text-gray-500">Loading...</p>;
+  if (options === null) return <Loading />;
 
   return (
     <div className="space-y-6">
-      <h2 className="text-2xl font-semibold">Irrigation and Fertilizer Schedules</h2>
+      <PageHeader title={t("manager.schedules.title")} subtitle={t("manager.schedules.subtitle")} />
       <Alert>{loadError}</Alert>
 
       {options.length === 0 ? (
-        <p className="text-gray-500">There are no fields yet. A farmer needs to add a farm and a field first.</p>
+        <Card>
+          <Empty icon={MapPin} title={t("manager.schedules.noFields")} hint={t("manager.schedules.noFieldsHint")} />
+        </Card>
       ) : (
         <>
           <Card>
-            <label className="block max-w-md">
-              <span className="mb-1 block text-sm font-medium">Field</span>
-              <select value={fieldId} onChange={chooseField}
-                className="w-full rounded border bg-white px-3 py-2">
+            <div className="max-w-md">
+              <Select label={t("manager.field")} value={fieldId} onChange={chooseField}>
                 {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-              </select>
-            </label>
+              </Select>
+            </div>
           </Card>
 
-          <Card title="Add a schedule">
-            <form onSubmit={add} className="grid gap-3 sm:grid-cols-3 sm:items-end">
-              <label className="block">
-                <span className="mb-1 block text-sm font-medium">Type</span>
-                <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}
-                  className="w-full rounded border bg-white px-3 py-2">
-                  <option value="irrigation">Irrigation</option>
-                  <option value="fertilizer">Fertilizer</option>
-                </select>
-              </label>
-              <Input label="Date" type="date" required value={form.date}
+          <Card title={t("manager.schedules.addTitle")}>
+            <form onSubmit={add} className="grid gap-4 sm:grid-cols-3 sm:items-end">
+              <Select label={t("manager.schedules.type")} value={form.type}
+                onChange={(e) => setForm({ ...form, type: e.target.value })}>
+                <option value="irrigation">{t("manager.scheduleType.irrigation")}</option>
+                <option value="fertilizer">{t("manager.scheduleType.fertilizer")}</option>
+              </Select>
+              <Input label={t("manager.schedules.date")} type="date" required value={form.date}
                 onChange={(e) => setForm({ ...form, date: e.target.value })} />
-              <Button type="submit" busy={busy}>{busy ? "Adding..." : "Add schedule"}</Button>
+              <Button type="submit" icon={CalendarPlus} busy={busy} className="sm:justify-self-start">
+                {busy ? t("manager.schedules.adding") : t("manager.schedules.add")}
+              </Button>
             </form>
           </Card>
 
           <Alert>{error}</Alert>
 
-          <Card title="Schedules for this field">
+          <Card flush title={t("manager.schedules.listTitle")}>
             {schedules === null ? (
-              <p className="text-sm text-gray-500">Loading...</p>
+              <Loading />
             ) : schedules.length === 0 ? (
-              <p className="text-sm text-gray-500">No schedules yet.</p>
+              <Empty icon={CalendarClock} title={t("manager.schedules.empty")} hint={t("manager.schedules.emptyHint")} />
             ) : (
-              <ul className="divide-y text-sm">
-                {schedules.map((s) => (
-                  <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                    <div className="flex items-center gap-3">
-                      <span className="w-24 font-medium capitalize">{s.type}</span>
-                      <span className="text-gray-600">{formatDate(s.date)}</span>
-                      <StatusBadge status={s.status} />
-                    </div>
-                    <div className="flex gap-2">
-                      {s.status === "pending" && (
-                        <>
-                          <Button variant="ghost" onClick={() => setStatus(s.id, "done")}>Done</Button>
-                          <Button variant="ghost" onClick={() => setStatus(s.id, "skipped")}>Skip</Button>
-                        </>
-                      )}
-                      <Button variant="danger" onClick={() => remove(s.id)}>Delete</Button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+              <List>
+                {schedules.map((s) => {
+                  const Icon = s.type === "irrigation" ? Droplets : FlaskConical;
+                  return (
+                    <ListItem key={s.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                        <span className="flex items-center gap-2 font-medium text-ink">
+                          <Icon size={16} className="shrink-0 text-muted" aria-hidden="true" />
+                          {t(`manager.scheduleType.${s.type}`)}
+                        </span>
+                        <span className="tabular-nums text-body">{formatDate(s.date)}</span>
+                        <StatusBadge status={s.status} label={s.status === "skipped" ? t("manager.schedules.skipped") : undefined} />
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {s.status === "pending" && (
+                          <>
+                            <Button variant="ghost" size="sm" className="min-h-9" onClick={() => setStatus(s.id, "done")}>
+                              {t("manager.schedules.markDone")}
+                            </Button>
+                            <Button variant="ghost" size="sm" className="min-h-9" onClick={() => setStatus(s.id, "skipped")}>
+                              {t("manager.schedules.skip")}
+                            </Button>
+                          </>
+                        )}
+                        <Button variant="danger" size="sm" className="min-h-9" onClick={() => remove(s.id)}>
+                          {t("actions.delete")}
+                        </Button>
+                      </div>
+                    </ListItem>
+                  );
+                })}
+              </List>
             )}
           </Card>
         </>

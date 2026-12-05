@@ -1,11 +1,14 @@
+import { Megaphone } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import api, { errorMessage } from "../api";
 import { useAuth } from "../AuthContext";
-import { Alert, Button, Card, Input } from "../components/UI";
+import { Alert, Button, Card, Empty, Input, List, ListItem, Loading, PageHeader, Textarea } from "../components/UI";
+import { useI18n } from "../i18n";
 import { formatDateTime } from "../utils";
 
 export default function OfficerAdvisories() {
   const { user } = useAuth();
+  const { t } = useI18n();
   const [advisories, setAdvisories] = useState(null);
   const [form, setForm] = useState({ title: "", content: "" });
   const [error, setError] = useState("");
@@ -33,7 +36,7 @@ export default function OfficerAdvisories() {
     try {
       await api.post("/advisories", form);
       setForm({ title: "", content: "" });
-      setSuccess("Advisory published. All farmers were notified.");
+      setSuccess(t("officer.advisories.published"));
       load();
     } catch (err) {
       setError(errorMessage(err));
@@ -43,7 +46,7 @@ export default function OfficerAdvisories() {
   }
 
   async function remove(id) {
-    if (!window.confirm("Delete this advisory?")) return;
+    if (!window.confirm(t("officer.advisories.confirmDelete"))) return;
     setError("");
     try {
       await api.delete(`/advisories/${id}`);
@@ -55,59 +58,59 @@ export default function OfficerAdvisories() {
 
   return (
     <div className="space-y-6">
-      <h2 className="text-2xl font-semibold">Advisories</h2>
+      <PageHeader title={t("officer.advisories.title")} subtitle={t("officer.advisories.subtitle")} />
 
-      <Card title="Publish a new advisory">
-        <form onSubmit={publish} className="space-y-3">
+      <Card title={t("officer.advisories.newTitle")}>
+        <form onSubmit={publish} className="max-w-2xl space-y-4">
           <Input
-            label="Title"
+            label={t("officer.advisories.fieldTitle")}
             required
             minLength={3}
             maxLength={200}
             value={form.title}
             onChange={(e) => setForm({ ...form, title: e.target.value })}
           />
-          <label className="block">
-            <span className="mb-1 block text-sm font-medium">Message</span>
-            <textarea
-              required
-              minLength={3}
-              maxLength={5000}
-              rows={4}
-              value={form.content}
-              onChange={(e) => setForm({ ...form, content: e.target.value })}
-              className="w-full rounded border px-3 py-2 text-sm focus:border-green-600 focus:outline-none"
-            />
-          </label>
+          <Textarea
+            label={t("officer.advisories.fieldMessage")}
+            required
+            minLength={3}
+            maxLength={5000}
+            rows={4}
+            value={form.content}
+            onChange={(e) => setForm({ ...form, content: e.target.value })}
+          />
           <Alert>{error}</Alert>
           <Alert kind="success">{success}</Alert>
-          <Button type="submit" busy={busy}>{busy ? "Publishing..." : "Publish advisory"}</Button>
+          <Button type="submit" busy={busy} icon={Megaphone}>
+            {busy ? t("officer.advisories.publishing") : t("officer.advisories.publish")}
+          </Button>
         </form>
       </Card>
 
-      <div className="space-y-3">
-        <h3 className="font-semibold">Published advisories</h3>
+      <Card flush title={t("officer.advisories.listTitle")}>
         {advisories === null ? (
-          <p className="text-gray-500">Loading...</p>
+          <Loading />
         ) : advisories.length === 0 ? (
-          <p className="text-gray-500">Nothing published yet.</p>
+          <Empty icon={Megaphone} title={t("officer.advisories.empty")} hint={t("officer.advisories.emptyHint")} />
         ) : (
-          advisories.map((a) => (
-            <Card key={a.id}>
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <p className="font-medium">{a.title}</p>
-                  <p className="mt-1 whitespace-pre-line text-sm text-gray-600">{a.content}</p>
-                  <p className="mt-2 text-xs text-gray-400">{formatDateTime(a.created_at)}</p>
+          <List>
+            {advisories.map((a) => (
+              <ListItem key={a.id} className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-medium text-ink">{a.title}</p>
+                  <p className="mt-0.5 whitespace-pre-line break-words text-body">{a.content}</p>
+                  <p className="mt-1 text-xs text-muted">{formatDateTime(a.created_at)}</p>
                 </div>
                 {(user.role === "admin" || a.officer_id === user.id) && (
-                  <Button variant="danger" onClick={() => remove(a.id)}>Delete</Button>
+                  <Button variant="danger" className="shrink-0" onClick={() => remove(a.id)}>
+                    {t("actions.delete")}
+                  </Button>
                 )}
-              </div>
-            </Card>
-          ))
+              </ListItem>
+            ))}
+          </List>
         )}
-      </div>
+      </Card>
     </div>
   );
 }
