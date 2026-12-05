@@ -1,0 +1,25 @@
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Secrets (never upload these)
+.env
+.env.*
+!.env.example
+
+# Uploaded photos (created while the app runs)
+backend/uploads/
+
+# Node
+node_modules/
+dist/
+
+# Training data
+ml/*.csv
+
+# Editor and system files
+.vscode/
+.DS_Store
+Thumbs.db

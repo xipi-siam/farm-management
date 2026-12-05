@@ -1,0 +1,16 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+psycopg2-binary
+pydantic-settings
+email-validator
+python-multipart
+pyjwt
+bcrypt
+pillow
+numpy
+pandas
+joblib
+onnxruntime
+scikit-learn==1.6.1; python_version < "3.14"
+scikit-learn; python_version >= "3.14"
